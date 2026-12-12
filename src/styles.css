@@ -704,6 +704,10 @@
   aspect-ratio: 1;
 }
 
+.cross-sell-product .product-photo img {
+  object-fit: cover;
+}
+
 .cross-sell-product-copy {
   display: flex;
   flex: 1;

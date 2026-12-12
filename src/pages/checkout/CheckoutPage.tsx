@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { useQuery } from "@tanstack/react-query";
@@ -9,6 +9,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { toast } from "sonner";
 import { supabase } from "@data/supabase/client";
+import { COLOMBIA_CITIES } from "@data/colombia-cities";
 import { useCart } from "@domain/cart/use-cart";
 import { formatCOP, titleCase } from "@shared/utils/format";
 import { formatPresentation } from "@shared/utils/product-format";
@@ -26,12 +27,18 @@ import { useCheckoutCrossSell } from "@hooks/useCheckoutCrossSell";
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
+const isBarranquilla = (city?: string) => city?.trim().toLowerCase() === "barranquilla";
+
 export function CheckoutPage() {
   usePageTitle("Finalizar compra · Beirut");
   const { items, subtotal } = useCart();
   const navigate = useNavigate();
   const containerRef = useRef<HTMLDivElement>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [pendingOrder, setPendingOrder] = useState<CheckoutForm | null>(null);
+  const [cityOpen, setCityOpen] = useState(false);
+  const [cityQuery, setCityQuery] = useState("");
+  const [cityIndex, setCityIndex] = useState(0);
   const paymentInFlight = useRef(false);
   const { requestCrossSell, crossSellDialog } = useCheckoutCrossSell();
   const latestCart = useRef({ items, subtotal });
@@ -47,6 +54,7 @@ export function CheckoutPage() {
   const {
     register,
     handleSubmit,
+    setValue,
     watch,
     formState: { errors },
   } = useForm<CheckoutForm>({
@@ -54,7 +62,7 @@ export function CheckoutPage() {
     defaultValues: {
       delivery_method: "domicilio",
       address: "",
-      city: "",
+      city: "Barranquilla",
       customer_name: "",
       customer_phone: "",
       customer_email: "",
@@ -63,6 +71,20 @@ export function CheckoutPage() {
   });
 
   const delivery = watch("delivery_method");
+  const cityField = register("city");
+
+  const cityResults = useMemo(() => {
+    const query = cityQuery.trim().toLocaleLowerCase("es");
+    return query
+      ? COLOMBIA_CITIES.filter((city) => city.toLocaleLowerCase("es").includes(query))
+      : COLOMBIA_CITIES;
+  }, [cityQuery]);
+
+  function chooseCity(city: string) {
+    setValue("city", city, { shouldDirty: true, shouldValidate: true });
+    setCityQuery(city);
+    setCityOpen(false);
+  }
 
   useGSAP(
     () => {
@@ -95,6 +117,14 @@ export function CheckoutPage() {
   }
 
   async function onSubmit(data: CheckoutForm) {
+    if (data.delivery_method === "domicilio" && !isBarranquilla(data.city)) {
+      setPendingOrder(data);
+      return;
+    }
+    await submitOrder(data);
+  }
+
+  async function submitOrder(data: CheckoutForm) {
     if (paymentInFlight.current || items.length === 0) return;
     paymentInFlight.current = true;
     setSubmitting(true);
@@ -238,7 +268,7 @@ export function CheckoutPage() {
             </div>
           </fieldset>
 
-          <fieldset className="checkout-fieldset checkout-motion card-onyx min-w-0 p-4 sm:p-6">
+          <fieldset className="checkout-fieldset checkout-motion card-onyx relative z-20 min-w-0 p-4 sm:p-6">
             <legend className="px-2 eyebrow">Entrega</legend>
             <div className="grid gap-5 sm:grid-cols-2">
               <div className="sm:col-span-2">
@@ -279,20 +309,102 @@ export function CheckoutPage() {
                       </span>
                     )}
                   </label>
-                  <label className="motion-dialog block text-sm font-semibold tracking-normal text-muted-foreground">
-                    Ciudad *
-                    <input
-                      {...register("city")}
-                      autoComplete="address-level2"
-                      maxLength={100}
-                      className={inputClass}
-                    />
+                  <div className="motion-dialog block text-sm font-semibold tracking-normal text-muted-foreground">
+                    <label htmlFor="checkout-city">Ciudad *</label>
+                    <div className="relative">
+                      <input
+                        id="checkout-city"
+                        {...cityField}
+                        role="combobox"
+                        aria-expanded={cityOpen}
+                        aria-controls="checkout-city-options"
+                        aria-autocomplete="list"
+                        aria-activedescendant={
+                          cityOpen && cityResults[cityIndex]
+                            ? `checkout-city-option-${cityIndex}`
+                            : undefined
+                        }
+                        autoComplete="off"
+                        maxLength={80}
+                        placeholder="Escribe o selecciona tu ciudad"
+                        className={inputClass}
+                        onFocus={() => {
+                          setCityQuery("");
+                          setCityIndex(0);
+                          setCityOpen(true);
+                        }}
+                        onClick={() => {
+                          setCityQuery("");
+                          setCityIndex(0);
+                          setCityOpen(true);
+                        }}
+                        onChange={(event) => {
+                          cityField.onChange(event);
+                          setCityQuery(event.target.value);
+                          setCityIndex(0);
+                          setCityOpen(true);
+                        }}
+                        onBlur={() => window.setTimeout(() => setCityOpen(false), 200)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Escape") {
+                            setCityOpen(false);
+                            return;
+                          }
+                          if (!cityOpen) return;
+                          if (event.key === "ArrowDown") {
+                            event.preventDefault();
+                            setCityIndex((index) => Math.min(index + 1, cityResults.length - 1));
+                          } else if (event.key === "ArrowUp") {
+                            event.preventDefault();
+                            setCityIndex((index) => Math.max(index - 1, 0));
+                          } else if (event.key === "Enter" && cityResults[cityIndex]) {
+                            event.preventDefault();
+                            chooseCity(cityResults[cityIndex]);
+                          }
+                        }}
+                      />
+                      {cityOpen && (
+                        <ul
+                          id="checkout-city-options"
+                          role="listbox"
+                          className="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto border border-border bg-card shadow-[var(--shadow-lift)]"
+                        >
+                          {cityResults.length ? (
+                            cityResults.map((city, index) => (
+                              <li key={city} role="presentation">
+                                <button
+                                  type="button"
+                                  id={`checkout-city-option-${index}`}
+                                  role="option"
+                                  aria-selected={index === cityIndex}
+                                  tabIndex={-1}
+                                  onMouseDown={(event) => event.preventDefault()}
+                                  onMouseEnter={() => setCityIndex(index)}
+                                  onClick={() => chooseCity(city)}
+                                  className={`block w-full px-4 py-2.5 text-left text-sm transition-colors ${
+                                    index === cityIndex
+                                      ? "bg-gold/15 text-sand"
+                                      : "text-muted-foreground hover:bg-muted"
+                                  }`}
+                                >
+                                  {city}
+                                </button>
+                              </li>
+                            ))
+                          ) : (
+                            <li className="px-4 py-3 text-sm font-normal text-muted-foreground">
+                              Sin resultados. Puedes escribir tu ciudad.
+                            </li>
+                          )}
+                        </ul>
+                      )}
+                    </div>
                     {errors.city && (
                       <span className="mt-1 block text-xs text-destructive">
                         {errors.city.message}
                       </span>
                     )}
-                  </label>
+                  </div>
                 </>
               )}
             </div>
@@ -355,6 +467,46 @@ export function CheckoutPage() {
           </div>
         </div>
       </form>
+
+      {pendingOrder && (
+        <div className="motion-backdrop fixed inset-0 z-50 flex items-center justify-center bg-foreground/55">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="outside-city-title"
+            className="motion-dialog mx-4 w-full max-w-lg max-h-[90dvh] overflow-y-auto bg-card p-5 shadow-[var(--shadow-lift)] sm:p-8"
+          >
+            <h2 id="outside-city-title" className="font-display text-3xl text-sand">
+              Envío fuera de Barranquilla
+            </h2>
+            <p className="mt-3 text-sm leading-7 text-muted-foreground">
+              Si te encuentras fuera de Barranquilla, realiza el pago y gestionamos el envío de tus
+              productos por WhatsApp con un asesor. ¿Deseas continuar?
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <button
+                type="button"
+                className="btn-outline-gold flex-1"
+                onClick={() => setPendingOrder(null)}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className="btn-gold flex-1"
+                onClick={async () => {
+                  const order = pendingOrder;
+                  setPendingOrder(null);
+                  if (order) await submitOrder(order);
+                }}
+              >
+                Sí, continuar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {crossSellDialog}
     </div>
   );

@@ -161,7 +161,7 @@ export function ProductDetailPage() {
 
           <ul className="detail-meta detail-motion mt-12 space-y-3 border-t border-border pt-8 text-sm text-muted-foreground">
             <li className="flex items-center gap-2">
-              <Truck className="h-4 w-4 text-gold" /> Envíos a toda Colombia
+              <Truck className="h-4 w-4 text-gold" /> Envíos a todo Colombia
             </li>
             <li className="flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 text-gold" /> Pago seguro con Wompi

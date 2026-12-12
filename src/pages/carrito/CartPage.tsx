@@ -200,7 +200,7 @@ export function CartPage() {
             </div>
             <div className="flex items-center justify-between text-sm">
               <span className="text-muted-foreground">Envío (estimado)</span>
-              <span className="font-bold text-gold">Gratis</span>
+              <span className="font-bold text-gold">Gratis en Barranquilla</span>
             </div>
           </div>
 
@@ -219,7 +219,7 @@ export function CartPage() {
               <CreditCard className="h-4 w-4 text-gold" /> Pago seguro con Wompi
             </div>
             <div className="flex items-center gap-2">
-              <ShoppingBag className="h-4 w-4 text-gold" /> Envíos a toda Colombia
+              <ShoppingBag className="h-4 w-4 text-gold" /> Envíos a todo Colombia
             </div>
           </div>
 

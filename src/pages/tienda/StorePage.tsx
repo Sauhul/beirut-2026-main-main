@@ -140,7 +140,7 @@ export function StorePage() {
     <div className="route-page store-page">
       <div className="store-reassurance mx-auto max-w-7xl px-4 sm:px-6">
         <span>
-          <Truck aria-hidden="true" size={18} /> Envíos a toda Colombia
+          <Truck aria-hidden="true" size={18} /> Envíos a todo Colombia
         </span>
         <span>
           <Store aria-hidden="true" size={18} /> Recoge en Barranquilla

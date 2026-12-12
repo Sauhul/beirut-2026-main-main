@@ -89,8 +89,8 @@ export function HomePage() {
     },
     {
       icon: Truck,
-      title: "Domicilios en Barranquilla y toda Colombia",
-      text: "Coordinamos entregas y envíos al resto del país.",
+      title: "Domicilios en Barranquilla y envíos al resto del país",
+      text: "Entregamos en Barranquilla y coordinamos los envíos nacionales por WhatsApp.",
     },
   ];
 
