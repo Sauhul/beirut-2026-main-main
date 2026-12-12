@@ -7,6 +7,8 @@
     "dev": "rsbuild dev",
     "build": "rsbuild build",
     "preview": "rsbuild preview",
+    "deploy": "wrangler deploy",
+    "deploy:preview": "wrangler versions upload",
     "db:check": "node --env-file-if-exists=.env scripts/check-supabase.mjs",
     "lint": "eslint .",
     "format": "prettier --write .",
@@ -47,6 +49,7 @@
     "tailwindcss": "^4.2.1",
     "tw-animate-css": "^1.3.4",
     "typescript": "^5.8.3",
-    "typescript-eslint": "^8.67.0"
+    "typescript-eslint": "^8.67.0",
+    "wrangler": "^4.173.1"
   }
 }
