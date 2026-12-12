@@ -36,9 +36,6 @@ dist-ssr
 .env.*
 !.env.example
 
-# Local Netlify folder
-.netlify
-
 # Imágenes de productos (ya están en Supabase Storage)
 public/product-images/
 
