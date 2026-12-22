@@ -24,15 +24,42 @@ function config() {
   return { publicKey, privateKey, integrity, sandbox, mode, ready };
 }
 
-function notificationsStatus() {
+async function resendDomainStatus(key: string, from: string) {
+  const domain = from.match(/@([^>\s]+)/)?.[1]?.toLowerCase();
+  if (!key || !domain) return { domain: domain ?? null, matched: false, status: "unconfigured" };
+  try {
+    const response = await fetch("https://api.resend.com/domains", {
+      headers: { Authorization: `Bearer ${key}` },
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!response.ok) return { domain, matched: false, status: `error_${response.status}` };
+    const body = await response.json();
+    const domains = Array.isArray(body?.data) ? body.data : Array.isArray(body) ? body : [];
+    const match = domains.find(
+      (item: { name?: string }) => String(item?.name ?? "").toLowerCase() === domain,
+    );
+    return {
+      domain,
+      matched: Boolean(match),
+      status: match ? String(match.status ?? "unknown") : "not_found",
+    };
+  } catch {
+    return { domain, matched: false, status: "unreachable" };
+  }
+}
+
+async function notificationsStatus() {
   const recipient = Deno.env.get("WHATSAPP_BUSINESS_RECIPIENT")?.trim();
   const token = Deno.env.get("WHATSAPP_BUSINESS_TOKEN")?.trim();
   const phoneId = Deno.env.get("WHATSAPP_BUSINESS_PHONE_ID")?.trim();
+  const resendKey = Deno.env.get("RESEND_API_KEY")?.trim() ?? "";
+  const from = Deno.env.get("EMAIL_FROM")?.trim() || "Beirut <pedidos@delikatessenbeirut.com>";
   return {
     email: {
-      resendKey: Boolean(Deno.env.get("RESEND_API_KEY")?.trim()),
-      from: Deno.env.get("EMAIL_FROM")?.trim() || "Beirut <pedidos@delikatessenbeirut.com>",
+      resendKey: Boolean(resendKey),
+      from,
       sandboxRecipient: Boolean(Deno.env.get("WOMPI_SANDBOX_EMAIL_TO")?.trim()),
+      resendDomain: await resendDomainStatus(resendKey, from),
     },
     whatsapp: {
       recipient: Boolean(recipient),
@@ -52,7 +79,7 @@ const checkout = withSupabase({ auth: "none" }, async (request, ctx) => {
     return Response.json({
       ready: settings.ready,
       sandbox: settings.sandbox,
-      notifications: notificationsStatus(),
+      notifications: await notificationsStatus(),
     });
   }
   if (request.method !== "POST") {

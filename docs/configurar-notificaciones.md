@@ -70,7 +70,12 @@ La respuesta incluye `notifications` con el estado de cada secreto (nunca muestr
     "email": {
       "resendKey": true,
       "from": "Beirut <pedidos@delikatessenbeirut.com>",
-      "sandboxRecipient": true
+      "sandboxRecipient": true,
+      "resendDomain": {
+        "domain": "delikatessenbeirut.com",
+        "matched": true,
+        "status": "verified"
+      }
     },
     "whatsapp": {
       "recipient": true,
@@ -84,6 +89,8 @@ La respuesta incluye `notifications` con el estado de cada secreto (nunca muestr
   }
 }
 ```
+
+`notifications.email.resendDomain` consulta a Resend con la clave configurada: debe mostrar `"matched": true` y `"status": "verified"`. Si muestra `"matched": false` o `"status": "not_found"`, la `RESEND_API_KEY` pertenece a otra cuenta/equipo de Resend que no tiene verificado el dominio del remitente; reemplázala por una clave de la cuenta donde está verificado el dominio.
 
 `notifications.whatsapp.configured` en `true` significa que ya están los 3 secretos obligatorios.
 
