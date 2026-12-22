@@ -25,9 +25,8 @@ export async function sendConfirmedOrder(
 
   const key = Deno.env.get("RESEND_API_KEY")?.trim();
   const from =
-    Deno.env.get("EMAIL_FROM")?.trim() ||
-    (sandbox ? "Beirut · Pruebas <onboarding@resend.dev>" : undefined);
-  if (!key || !from) throw new Error("Remitente o servicio de correo sin configurar");
+    Deno.env.get("EMAIL_FROM")?.trim() || "Beirut <pedidos@delikatessenbeirut.com>";
+  if (!key) throw new Error("Servicio de correo sin configurar (RESEND_API_KEY)");
 
   const email = buildOrderConfirmation({
     number: order.order_number,

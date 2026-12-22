@@ -24,10 +24,36 @@ function config() {
   return { publicKey, privateKey, integrity, sandbox, mode, ready };
 }
 
+function notificationsStatus() {
+  const recipient = Deno.env.get("WHATSAPP_BUSINESS_RECIPIENT")?.trim();
+  const token = Deno.env.get("WHATSAPP_BUSINESS_TOKEN")?.trim();
+  const phoneId = Deno.env.get("WHATSAPP_BUSINESS_PHONE_ID")?.trim();
+  return {
+    email: {
+      resendKey: Boolean(Deno.env.get("RESEND_API_KEY")?.trim()),
+      from: Deno.env.get("EMAIL_FROM")?.trim() || "Beirut <pedidos@delikatessenbeirut.com>",
+      sandboxRecipient: Boolean(Deno.env.get("WOMPI_SANDBOX_EMAIL_TO")?.trim()),
+    },
+    whatsapp: {
+      recipient: Boolean(recipient),
+      token: Boolean(token),
+      phoneId: Boolean(phoneId),
+      template: Deno.env.get("WHATSAPP_BUSINESS_TEMPLATE")?.trim() || "pedido_pagado",
+      language: Deno.env.get("WHATSAPP_BUSINESS_LANGUAGE")?.trim() || "es",
+      sandboxEnabled: Deno.env.get("WHATSAPP_BUSINESS_SANDBOX_ENABLED") !== "false",
+      configured: Boolean(recipient && token && phoneId),
+    },
+  };
+}
+
 const checkout = withSupabase({ auth: "none" }, async (request, ctx) => {
   const settings = config();
   if (request.method === "GET") {
-    return Response.json({ ready: settings.ready, sandbox: settings.sandbox });
+    return Response.json({
+      ready: settings.ready,
+      sandbox: settings.sandbox,
+      notifications: notificationsStatus(),
+    });
   }
   if (request.method !== "POST") {
     return Response.json({ error: "Método inválido" }, { status: 405 });

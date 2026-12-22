@@ -11,13 +11,17 @@ function whatsappText(value: string | null | undefined, fallback: string) {
 }
 
 export async function sendOrderWhatsApp(db: SupabaseClient, orderId: string, sandbox: boolean) {
-  if (sandbox && Deno.env.get("WHATSAPP_BUSINESS_SANDBOX_ENABLED") !== "true") return;
+  if (sandbox && Deno.env.get("WHATSAPP_BUSINESS_SANDBOX_ENABLED") === "false") return;
 
   const recipient = Deno.env.get("WHATSAPP_BUSINESS_RECIPIENT")?.trim().replace(/^\+/, "");
   const token = Deno.env.get("WHATSAPP_BUSINESS_TOKEN")?.trim();
   const phoneId = Deno.env.get("WHATSAPP_BUSINESS_PHONE_ID")?.trim();
-  const template = Deno.env.get("WHATSAPP_BUSINESS_TEMPLATE")?.trim();
-  if (!recipient && !token && !phoneId && !template) return;
+  const template = Deno.env.get("WHATSAPP_BUSINESS_TEMPLATE")?.trim() || "pedido_pagado";
+  const language = Deno.env.get("WHATSAPP_BUSINESS_LANGUAGE")?.trim() || "es";
+  if (!recipient && !token && !phoneId) {
+    console.warn("WhatsApp no configurado; se omite la notificación del pedido");
+    return;
+  }
   if (
     !recipient ||
     !/^[1-9]\d{7,14}$/.test(recipient) ||
@@ -25,7 +29,8 @@ export async function sendOrderWhatsApp(db: SupabaseClient, orderId: string, san
     !phoneId ||
     !/^\d+$/.test(phoneId) ||
     !template ||
-    !/^[a-z0-9_]+$/.test(template)
+    !/^[a-z0-9_]+$/.test(template) ||
+    !/^[a-z]{2}(?:_[A-Z]{2})?$/.test(language)
   ) {
     throw new Error("Configuración de WhatsApp incompleta");
   }
@@ -74,32 +79,49 @@ export async function sendOrderWhatsApp(db: SupabaseClient, orderId: string, san
     cop.format(order.total),
   ].map((text) => ({ type: "text", text }));
 
-  const response = await fetch(`https://graph.facebook.com/v27.0/${phoneId}/messages`, {
-    method: "POST",
-    redirect: "error",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      messaging_product: "whatsapp",
-      to: recipient,
-      type: "template",
-      template: {
-        name: template,
-        language: { code: "es" },
-        components: [{ type: "body", parameters }],
-      },
-    }),
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!response.ok)
-    throw new Error(`Meta rechazó la notificación de WhatsApp (${response.status})`);
-  const messageId = (await response.json())?.messages?.[0]?.id;
-  if (typeof messageId !== "string" || !messageId) {
-    throw new Error("Meta no devolvió el identificador de WhatsApp");
-  }
+  try {
+    const response = await fetch(`https://graph.facebook.com/v27.0/${phoneId}/messages`, {
+      method: "POST",
+      redirect: "error",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        to: recipient,
+        type: "template",
+        template: {
+          name: template,
+          language: { code: language },
+          components: [{ type: "body", parameters }],
+        },
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      console.error(
+        "Meta rechazó la notificación de WhatsApp:",
+        response.status,
+        detail.slice(0, 1000),
+      );
+      throw new Error(`Meta rechazó la notificación de WhatsApp (${response.status})`);
+    }
+    const messageId = (await response.json())?.messages?.[0]?.id;
+    if (typeof messageId !== "string" || !messageId) {
+      throw new Error("Meta no devolvió el identificador de WhatsApp");
+    }
 
-  const { error: saveError } = await db
-    .from("orders")
-    .update({ whatsapp_notification_message_id: messageId })
-    .eq("id", orderId);
-  if (saveError) throw new Error("No se pudo registrar el mensaje de WhatsApp");
+    const { error: saveError } = await db
+      .from("orders")
+      .update({ whatsapp_notification_message_id: messageId })
+      .eq("id", orderId);
+    if (saveError) throw new Error("No se pudo registrar el mensaje de WhatsApp");
+  } catch (error) {
+    // Si Meta falla, libera la reserva para permitir reintentos posteriores.
+    await db
+      .from("orders")
+      .update({ whatsapp_notification_claimed_at: null })
+      .eq("id", orderId)
+      .is("whatsapp_notification_message_id", null);
+    throw error;
+  }
 }
