@@ -12,7 +12,7 @@ Ir a **Supabase → proyecto `unjojlgwgbcxyxqqkjbe` → Edge Functions → Secre
 | --- | --- |
 | `RESEND_API_KEY` | API Key de Resend (`re_...`) — obligatorio |
 | `EMAIL_FROM` | Opcional. Por defecto: `Beirut <pedidos@delikatessenbeirut.com>` |
-| `WOMPI_SANDBOX_EMAIL_TO` | Solo para pruebas sandbox: correo que recibe las pruebas (debe coincidir con el email del pedido de prueba) |
+| `WOMPI_SANDBOX_EMAIL_TO` | Opcional. Si se define, en sandbox solo envía al correo indicado (debe coincidir con el del pedido). Si no se define, envía al correo del pedido. |
 
 ### WhatsApp (Meta Cloud API)
 
@@ -89,7 +89,7 @@ La respuesta incluye `notifications` con el estado de cada secreto (nunca muestr
 
 ## 4. Probar de extremo a extremo
 
-1. En sandbox, crear un pedido en la tienda con el correo igual a `WOMPI_SANDBOX_EMAIL_TO` (si está configurado).
+1. En sandbox, crear un pedido en la tienda con el correo del cliente (si `WOMPI_SANDBOX_EMAIL_TO` está configurado, debe coincidir con ese correo).
 2. Pagar con tarjeta de prueba aprobada de Wompi.
 3. Revisar en `orders`:
    - `confirmation_email_sent_at` con fecha → correo enviado.

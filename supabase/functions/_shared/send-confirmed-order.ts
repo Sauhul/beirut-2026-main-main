@@ -8,7 +8,6 @@ export async function sendConfirmedOrder(
   sandbox: boolean,
 ): Promise<void> {
   const sandboxRecipient = Deno.env.get("WOMPI_SANDBOX_EMAIL_TO")?.trim().toLowerCase();
-  if (sandbox && !sandboxRecipient) return;
 
   const { data: order, error } = await db
     .from("orders")
@@ -20,7 +19,12 @@ export async function sendConfirmedOrder(
     .maybeSingle();
   if (error) throw new Error("No se pudieron leer los datos de la confirmación");
   if (!order || order.confirmation_email_sent_at || !order.customer_email) return;
-  if (sandbox && order.customer_email.toLowerCase() !== sandboxRecipient) return;
+  if (sandbox && sandboxRecipient && order.customer_email.toLowerCase() !== sandboxRecipient) {
+    console.warn(
+      "Correo sandbox omitido: el email del pedido no coincide con WOMPI_SANDBOX_EMAIL_TO",
+    );
+    return;
+  }
   if (!order.order_items.length) throw new Error("El pedido no tiene productos");
 
   const key = Deno.env.get("RESEND_API_KEY")?.trim();
