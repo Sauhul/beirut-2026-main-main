@@ -4,7 +4,6 @@ import { buildOrderConfirmation } from "./order-confirmation-template.ts";
 export async function sendConfirmedOrder(
   db: SupabaseClient,
   orderId: string,
-  transaction: string,
   sandbox: boolean,
 ): Promise<void> {
   const sandboxRecipient = Deno.env.get("WOMPI_SANDBOX_EMAIL_TO")?.trim().toLowerCase();
@@ -51,8 +50,6 @@ export async function sendConfirmedOrder(
         total: item.line_total,
       })),
     total: order.total,
-    transaction,
-    sandbox,
   });
 
   const response = await fetch("https://api.resend.com/emails", {

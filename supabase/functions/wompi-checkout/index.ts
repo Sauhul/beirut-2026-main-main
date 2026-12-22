@@ -255,7 +255,7 @@ const checkout = withSupabase({ auth: "none" }, async (request, ctx) => {
     }
     if (data.status === "APPROVED") {
       const [email, whatsapp] = await Promise.allSettled([
-        sendConfirmedOrder(ctx.supabaseAdmin, orderId, transactionId, settings.sandbox),
+        sendConfirmedOrder(ctx.supabaseAdmin, orderId, settings.sandbox),
         sendOrderWhatsApp(ctx.supabaseAdmin, orderId, settings.sandbox),
       ]);
       if (whatsapp.status === "rejected") {
