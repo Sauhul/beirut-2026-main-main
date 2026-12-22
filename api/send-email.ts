@@ -1,7 +1,7 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY;
-const SENDER_EMAIL = "Almacén Beirut <onboarding@resend.dev>";
+const SENDER_EMAIL = process.env.EMAIL_FROM || "Almacén Beirut <onboarding@resend.dev>";
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== "POST") {

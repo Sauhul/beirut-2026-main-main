@@ -62,7 +62,11 @@ export async function sendConfirmedOrder(
     body: JSON.stringify({ from, to: [order.customer_email], ...email }),
     signal: AbortSignal.timeout(8000),
   });
-  if (!response.ok) throw new Error(`El proveedor rechazó el correo (${response.status})`);
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    console.error("Resend rechazó el correo:", response.status, detail.slice(0, 500));
+    throw new Error(`El proveedor rechazó el correo (${response.status})`);
+  }
 
   const { error: saveError } = await db
     .from("orders")

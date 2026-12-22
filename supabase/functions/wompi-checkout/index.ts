@@ -1,5 +1,6 @@
 import { withSupabase } from "npm:@supabase/server";
 import { sendConfirmedOrder } from "../_shared/send-confirmed-order.ts";
+import { sendOrderWhatsApp } from "../_shared/send-order-whatsapp.ts";
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const transactionIdPattern = /^[a-zA-Z0-9_-]{8,100}$/;
@@ -92,6 +93,29 @@ const checkout = withSupabase({ auth: "none" }, async (request, ctx) => {
     });
   }
 
+  const pending = settings.sandbox ? "prueba_pendiente" : "wompi_pendiente";
+  const approved = settings.sandbox ? "prueba_aprobada" : "pagado";
+  if (payload.action === "status") {
+    if (typeof payload.orderId !== "string" || !uuid.test(payload.orderId)) {
+      return Response.json({ error: "Referencia de pago inválida" }, { status: 400 });
+    }
+    const { data: order, error } = await ctx.supabaseAdmin
+      .from("orders")
+      .select("order_number,payment_status")
+      .eq("id", payload.orderId)
+      .eq("payment_method", "wompi")
+      .in("payment_status", [pending, approved])
+      .maybeSingle();
+    if (error) return Response.json({ error: "No se pudo verificar el pedido" }, { status: 503 });
+    if (!order) return Response.json({ error: "Pago no encontrado" }, { status: 404 });
+    const paid = order.payment_status === approved;
+    return Response.json({
+      status: paid ? "APPROVED" : "PENDING",
+      orderNumber: paid ? order.order_number : 0,
+      sandbox: settings.sandbox,
+    });
+  }
+
   let orderId = payload.orderId;
   let transactionId = payload.transactionId;
   if (payload.event === "transaction.updated") {
@@ -134,8 +158,6 @@ const checkout = withSupabase({ auth: "none" }, async (request, ctx) => {
   ) {
     return Response.json({ error: "Referencia de pago inválida" }, { status: 400 });
   }
-  const pending = settings.sandbox ? "prueba_pendiente" : "wompi_pendiente";
-  const approved = settings.sandbox ? "prueba_aprobada" : "pagado";
   const { data: order, error: lookupError } = await ctx.supabaseAdmin
     .from("orders")
     .select("order_number,total,payment_status")
@@ -179,12 +201,20 @@ const checkout = withSupabase({ auth: "none" }, async (request, ctx) => {
         return Response.json({ error: "No se pudo actualizar el pedido" }, { status: 503 });
     }
     if (data.status === "APPROVED") {
-      try {
-        await sendConfirmedOrder(ctx.supabaseAdmin, orderId, transactionId, settings.sandbox);
-      } catch (error) {
+      const [email, whatsapp] = await Promise.allSettled([
+        sendConfirmedOrder(ctx.supabaseAdmin, orderId, transactionId, settings.sandbox),
+        sendOrderWhatsApp(ctx.supabaseAdmin, orderId, settings.sandbox),
+      ]);
+      if (whatsapp.status === "rejected") {
+        console.error(
+          "WhatsApp de pedido:",
+          whatsapp.reason instanceof Error ? whatsapp.reason.message : "Error de envío",
+        );
+      }
+      if (email.status === "rejected") {
         console.error(
           "Confirmación de pedido:",
-          error instanceof Error ? error.message : "Error de envío",
+          email.reason instanceof Error ? email.reason.message : "Error de envío",
         );
         if (payload.event === "transaction.updated") {
           return Response.json({ error: "Confirmación por correo pendiente" }, { status: 502 });
@@ -206,6 +236,8 @@ export default {
     // Checkout de invitado. No devuelve datos de contacto ni firma montos del cliente.
     const origin = request.headers.get("origin");
     const allowed =
+      origin === "https://delikatessenbeirut.com" ||
+      origin === "https://www.delikatessenbeirut.com" ||
       origin === "https://beirut-2026-main-main.saulu053.workers.dev" ||
       Boolean(origin && /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(origin));
     const headers = new Headers({ "Cache-Control": "no-store", Vary: "Origin" });
