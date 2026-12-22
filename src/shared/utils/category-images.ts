@@ -24,7 +24,8 @@ export function categoryImage(slug: string | null | undefined, productImageUrl?:
 
 /** Normaliza la ruta de imagen de un producto.
  *  - URL completa (http/https) → se usa tal cual.
- *  - Nombre simple (ej. "aceite-oliva.jpg") → se sirve desde /products/ (fallback local). */
+ *  - Ruta local (ej. "/products-brochure/...") → se usa tal cual.
+ *  - Nombre simple o ruta legada sin equivalente → imagen de respaldo. */
 export function productImageSrc(
   imageUrl?: string | null,
   fallbackUrl = "/fallback/baklawa-pistacho.jpg",
@@ -37,5 +38,5 @@ export function productImageSrc(
     return imageUrl;
   }
   const cleanPath = imageUrl.replace(/^\/?(products|product-images)\//i, "");
-  return refinedPhotos.get(cleanPath) ?? `/products/${encodeURIComponent(cleanPath)}`;
+  return refinedPhotos.get(cleanPath) ?? fallbackUrl;
 }

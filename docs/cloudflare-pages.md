@@ -51,11 +51,6 @@ En la URL `.pages.dev`, abre `/tienda?categoria=accesorios` y una ficha de produ
 directamente. Comprueba que cargan el catálogo de Supabase, las imágenes y el
 video. Valida el carrito y el flujo de pedido con el entorno de pruebas de Wompi.
 
-El correo de confirmación y de actualización de pedidos usa `/api/send-email`,
-implementado como función de Vercel. Cloudflare Pages no ejecuta ese archivo. Para
-conservar los correos al migrar, queda pendiente implementar un endpoint que
-verifique el pedido y derive del servidor el destinatario y el mensaje. El endpoint
-actual acepta destinatario y HTML desde el navegador. Hasta resolverlo, usa
-`.pages.dev` para validar el sitio y conserva el alojamiento de producción actual.
+El correo de confirmación del pedido y el aviso de WhatsApp se envían desde la Edge Function de Supabase `wompi-checkout`, por lo que no dependen de `/api/send-email`. La actualización de estado desde el administrador sigue usando `/api/send-email`, implementado como función de Vercel; Cloudflare Pages no ejecuta ese archivo. Para conservar esos correos al migrar por completo, queda pendiente implementar un endpoint que verifique el pedido y derive del servidor el destinatario y el mensaje. Hasta resolverlo, usa `.pages.dev` para validar el sitio y conserva el alojamiento de producción actual.
 
 [Integración de Git en Cloudflare Pages](https://developers.cloudflare.com/pages/get-started/git-integration/)
